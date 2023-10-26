@@ -25,13 +25,13 @@ buildScraper()
     # copy other files
     zipfile=$(realpath "_site/$scraper_id.zip")
     
-    pushd $(dirname "$f")
+    pushd $(dirname "$f") > /dev/null
     if [ $(dirname "$f") != "./scrapers" ]; then
-        zip -r "$zipfile" .
+        zip -r "$zipfile" . > /dev/null
     else
-        zip "$zipfile" "$scraper_id.yml"
+        zip "$zipfile" "$scraper_id.yml" > /dev/null
     fi
-    popd
+    popd > /dev/null
 
     name=$(grep "^name:" "$f" | cut -d' ' -f2- | sed -e 's/\r//' -e 's/^"\(.*\)"$/\1/')
 
