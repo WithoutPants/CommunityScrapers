@@ -2,9 +2,12 @@
 
 # builds a repository of scrapers
 # outputs to _site with the following structure:
-# <scraper_id>/<version>/<scraper_id>.yml
+# index.yml
+# <scraper_id>.zip
+# Each zip file contains the scraper.yml file and any other files in the same directory
 
 rm -rf _site
+mkdir _site
 
 buildScraper() 
 {
@@ -14,42 +17,32 @@ buildScraper()
 
     echo "Processing $scraper_id"
 
-    # create a directory for the scraper
-    mkdir -p "_site/$scraper_id"
     # create a directory for the version
     version=$(git log -n 1 --pretty=format:%h -- "$f")
     updated=$(git log -n 1 --date="format:%F %T %z" --pretty=format:%ad -- "$f")
-    mkdir -p "_site/$scraper_id/$version"
-    # copy the scraper to the version directory
-    cp "$f" "_site/$scraper_id/$version/$scraper_id.yml"
-
-    # write manifest
-    echo "id: $scraper_id
-name: $scraper_id
-version: $version
-date: $updated
-files: 
-  - $scraper_id.yml" > "_site/$scraper_id/$version/manifest.yml"
-
+    
+    # create the zip file
     # copy other files
+    zipfile=$(realpath "_site/$scraper_id.zip")
+    
+    pushd $(dirname "$f")
     if [ $(dirname "$f") != "./scrapers" ]; then
-        for ff in $(dirname "$f")/*; do
-            if [ "$ff" != "$f" ]; then
-                cp "$ff" "_site/$scraper_id/$version/"
-                echo "  - $(basename "$ff")" >> "_site/$scraper_id/$version/manifest.yml"
-            fi
-        done
-        # add to manifest
+        zip -r "$zipfile" .
+    else
+        zip "$zipfile" "$scraper_id.yml"
     fi
+    popd
+
+    name=$(grep "^name:" "$f" | cut -d' ' -f2- | sed -e 's/\r//' -e 's/^"\(.*\)"$/\1/')
 
     # write to spec index
-    echo "$scraper_id:
-  id: $scraper_id
-  name: $scraper_id
-  currentVersion: $version
-  updated: $updated
-  versions:
-    - $version" >> _site/index.yml
+    echo "- id: $scraper_id
+  name: $name
+  version: $version
+  date: $updated
+  path: $scraper_id.zip
+  sha256: $(sha256sum "$zipfile" | cut -d' ' -f1)
+" >> _site/index.yml
 }
 
 # find all yml files in ./scrapers - these are packages individually
